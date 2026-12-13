@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Indicator, Link, NavLink, useIndicator } from '@/components/motion';
-import { BriefcaseMedical, Building2, Cross, FlaskConical, Home, Hospital, Info, LayoutGrid, Mail, Menu, Pill, Siren, Stethoscope, X } from 'lucide-react';
+import { BriefcaseMedical, Building2, Cross, FlaskConical, Globe, Home, Hospital, Info, LayoutGrid, Mail, Menu, Pill, Siren, Stethoscope, UserPlus, X } from 'lucide-react';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ButtonLink, Logo, cn } from '@/components/ui';
@@ -27,7 +27,7 @@ export const GUEST_NAV = [
 
 /** Semi-transparent (frosted glass) navbar; links depend on whether the user is signed in. */
 export function Navbar() {
-  const { t } = useI18n();
+  const { t, lang, setLang } = useI18n();
   const { isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -41,32 +41,36 @@ export function Navbar() {
   }, []);
 
   const links = isAuthenticated ? PUBLIC_NAV : GUEST_NAV;
-  const [navRef, navRect] = useIndicator([pathname, isAuthenticated]);
+  const [navRef, navRect] = useIndicator([pathname, isAuthenticated, lang]);
   const linkCls = ({ isActive }) =>
     cn(
-      'relative z-10 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[15px] font-medium transition-colors duration-300',
-      isActive ? 'text-white' : 'text-brand-800/80 hover:bg-brand-800/5 hover:text-brand-800',
+      'relative z-10 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[14px] font-medium transition-colors duration-300',
+      isActive ? 'text-white' : 'text-[#0F2942]/80 hover:bg-white/60 hover:text-[#0284C7]',
     );
 
   return (
     <header
       className={cn(
         'vt-header sticky top-0 z-40 border-b backdrop-blur-xl backdrop-saturate-150 transition-colors',
-        scrolled ? 'border-white/60 bg-white/70 shadow-card' : 'border-white/40 bg-white/40',
+        scrolled ? 'border-white/70 bg-white/75 shadow-card' : 'border-white/40 bg-white/45',
       )}
     >
-      <div className="mx-auto flex h-[72px] w-full max-w-[1840px] items-center gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[72px] w-full max-w-[1840px] items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Logo />
-        <nav ref={navRef} className="relative ms-6 hidden items-center gap-1 xl:flex" aria-label="Main">
-          <Indicator rect={navRect} className="bg-gradient-to-r from-brand-700 to-brand-800 shadow-glow" />
+        <nav
+          ref={navRef}
+          className="relative ms-4 hidden items-center gap-1 rounded-full border border-white/80 bg-white/65 p-1 shadow-sm backdrop-blur-md xl:flex"
+          aria-label="Main"
+        >
+          <Indicator rect={navRect} className="bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] shadow-glow" />
           {links.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={linkCls}>
-              <n.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+              <n.icon className="h-[17px] w-[17px] shrink-0" aria-hidden />
               {t(n.key)}
             </NavLink>
           ))}
         </nav>
-        <div className="ms-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-2">
           <Link
             to="/emergency"
             className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/5 md:inline-flex"
@@ -74,6 +78,37 @@ export function Navbar() {
             <Siren className="h-4 w-4" />
             {t('nav.emergency')}
           </Link>
+
+          {/* Language Switcher Pill: العربية | EN */}
+          <div
+            className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/75 px-2.5 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md"
+            role="group"
+            aria-label={t('common.language')}
+          >
+            <Globe className="h-3.5 w-3.5 text-[#0284C7]" />
+            <button
+              type="button"
+              onClick={() => setLang('ar')}
+              className={cn(
+                'rounded-full px-2 py-0.5 transition',
+                lang === 'ar' ? 'bg-[#0284C7] text-white' : 'text-[#0F2942]/75 hover:text-[#0284C7]',
+              )}
+            >
+              العربية
+            </button>
+            <span className="text-slate-300">|</span>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={cn(
+                'rounded-full px-2 py-0.5 transition',
+                lang === 'en' ? 'bg-[#0284C7] text-white' : 'text-[#0F2942]/75 hover:text-[#0284C7]',
+              )}
+            >
+              EN
+            </button>
+          </div>
+
           {isAuthenticated ? (
             <UserMenu />
           ) : (
@@ -89,7 +124,13 @@ export function Navbar() {
               <ButtonLink to="/login" variant="ghost" className="!text-brand-800 hover:!bg-brand-800/5">
                 {t('nav.login')}
               </ButtonLink>
-              <ButtonLink to="/register">{t('nav.register')}</ButtonLink>
+              <ButtonLink
+                to="/register"
+                className="!rounded-full !bg-gradient-to-r !from-[#0EA5E9] !to-[#0369A1] !text-white !shadow-[0_6px_18px_rgba(2,132,199,0.35)]"
+              >
+                <UserPlus className="h-4 w-4" />
+                {t('nav.register')}
+              </ButtonLink>
             </div>
           )}
           <button

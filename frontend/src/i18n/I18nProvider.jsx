@@ -3,31 +3,56 @@ import en from './en';
 import ar from './ar';
 const dictionaries = { en, ar };
 const I18nContext = createContext(null);
-/** Arabic if any of the device's preferred languages is Arabic, otherwise English. */
-function detectDeviceLang() {
+const LANG_STORAGE_KEY = 'hakeem.lang';
+
+/** Stored choice first, otherwise Arabic if any device preferred language is Arabic. */
+function detectInitialLang() {
+  if (typeof window !== 'undefined') {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'ar' || saved === 'en') return saved;
+  }
   const prefs = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
   return prefs.some((l) => String(l).toLowerCase().startsWith('ar')) ? 'ar' : 'en';
 }
+
 function lookup(dict, key) {
   const v = key.split('.').reduce((o, k) => o?.[k], dict);
   return typeof v === 'string' ? v : key;
 }
+
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(detectDeviceLang);
+  const [lang, setLangState] = useState(detectInitialLang);
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   // Latin digits in Arabic UI keep prices/phones scannable; month/day names stay Arabic.
   const locale = lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
+
+  const setLang = (next) => {
+    const target = next === 'ar' || next === 'en' ? next : lang === 'ar' ? 'en' : 'ar';
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(LANG_STORAGE_KEY, target);
+    }
+    setLangState(target);
+  };
+
+  const toggleLang = () => setLang(lang === 'ar' ? 'en' : 'ar');
+
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
     document.title = lang === 'ar' ? 'حكيم | صحتك أسهل' : 'Hakeem | Your Smart Healthcare Companion';
   }, [lang, dir]);
-  // Follow the device if the user changes their system/browser language while the app is open.
+
+  // Follow the device only if the user has not chosen a language manually.
   useEffect(() => {
-    const onChange = () => setLang(detectDeviceLang());
+    const onChange = () => {
+      if (window.localStorage.getItem(LANG_STORAGE_KEY)) return;
+      const prefs = navigator.languages?.length ? navigator.languages : [navigator.language];
+      setLangState(prefs.some((l) => String(l).toLowerCase().startsWith('ar')) ? 'ar' : 'en');
+    };
     window.addEventListener('languagechange', onChange);
     return () => window.removeEventListener('languagechange', onChange);
   }, []);
+
   const value = useMemo(() => {
     const dict = dictionaries[lang];
     const t = (key, vars) => {
@@ -39,6 +64,8 @@ export function I18nProvider({ children }) {
     const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
     return {
       lang,
+      setLang,
+      toggleLang,
       dir,
       t,
       dict,

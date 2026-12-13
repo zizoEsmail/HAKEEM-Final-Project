@@ -1,313 +1,440 @@
 import { useState } from 'react';
-import { CountUp, Indicator, Link, useIndicator, useNavigate } from '@/components/motion';
-import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from '@/components/motion';
 import {
-  ArrowUpLeft,
-  ArrowUpRight,
-  MapPinned,
-  Pill,
-  Search,
-  Stethoscope,
   ArrowLeft,
   ArrowRight,
-  Clock,
-  Heart,
-  HeartPulse,
+  Building2,
+  CalendarCheck,
+  CheckCircle2,
+  Cross,
+  FlaskConical,
+  Headset,
+  Home,
+  Hospital,
+  MapPin,
+  Navigation,
+  Pill,
+  Search,
   ShieldCheck,
+  Star,
+  Stethoscope,
+  Users,
+  Zap,
 } from 'lucide-react';
 import { useI18n } from '@/i18n/I18nProvider';
-import { discoveryService } from '@/services/endpoints/discovery';
-import { qk } from '@/services/queryKeys';
-import { DEFAULT_ORIGIN as TANTA_CENTER } from '@/utils/geo';
-import { ButtonLink, Card, Skeleton, cn } from '@/components/ui';
-import { FacilityCard } from '@/components/shared/FacilityCard';
-import { DoctorAvatar } from '@/components/shared/DoctorAvatar';
-import { MapView } from '@/components/maps/MapView';
-import svcCheckups from '@/assets/home/svc-checkups.jpg';
-import svcDiagnostics from '@/assets/home/svc-diagnostics.jpg';
-import svcPharmacy from '@/assets/home/svc-pharmacy.jpg';
-import doctorCta from '@/assets/home/doctor-cta.webp';
-const HOME_SERVICES = [
-  { k: 's1', to: '/doctors', icon: Stethoscope, img: svcCheckups },
-  { k: 's2', to: '/labs', icon: HeartPulse, img: svcDiagnostics },
-  { k: 's3', to: '/pharmacies', icon: Pill, img: svcPharmacy },
+import { cn } from '@/components/ui';
+import heroTeamImg from '@/assets/home/hero-team.jpg';
+
+const QUICK_ACTIONS = [
+  {
+    id: 'book',
+    to: '/doctors',
+    icon: CalendarCheck,
+    en: 'Book Appointment',
+    ar: 'حجز موعد',
+  },
+  {
+    id: 'nearby',
+    to: '/hospitals',
+    icon: MapPin,
+    en: 'Find Nearby',
+    ar: 'الأقرب إليك',
+  },
+  {
+    id: 'results',
+    to: '/labs',
+    icon: FlaskConical,
+    en: 'Get Results',
+    ar: 'نتائج التحاليل',
+  },
+  {
+    id: 'medicine',
+    to: '/medicines',
+    icon: Pill,
+    en: 'Reserve Medicine',
+    ar: 'حجز دواء',
+  },
+  {
+    id: 'home-service',
+    to: '/clinics',
+    icon: Home,
+    en: 'Request Home Service',
+    ar: 'خدمة منزلية',
+  },
 ];
-const HOME_FEATURES = [
-  { k: 'f1', icon: ShieldCheck, tone: 'bg-[#EAF3FF] ring-[#D9E9FF]', iconTone: 'text-brand-600' },
-  { k: 'f2', icon: Clock, tone: 'bg-[#EAF7EE] ring-[#D5EEDD]', iconTone: 'text-success' },
-  { k: 'f3', icon: Heart, tone: 'bg-[#F1EEFC] ring-[#E3DDF8]', iconTone: 'text-[#6D4BC9]' },
+
+const FILTER_OPTIONS = [
+  { id: 'doctors', to: '/doctors', icon: Stethoscope, en: 'Doctors', ar: 'الأطباء' },
+  { id: 'hospitals', to: '/hospitals', icon: Hospital, en: 'Hospitals', ar: 'المستشفيات' },
+  { id: 'clinics', to: '/clinics', icon: Building2, en: 'Clinics', ar: 'العيادات' },
+  { id: 'pharmacies', to: '/pharmacies', icon: Cross, en: 'Pharmacies', ar: 'الصيدليات' },
+  { id: 'labs', to: '/labs', icon: FlaskConical, en: 'Labs', ar: 'المعامل' },
 ];
+
+const BOTTOM_STATS = [
+  {
+    icon: Users,
+    value: '1M+',
+    en: 'Happy Patients',
+    ar: 'مريض سعيد',
+  },
+  {
+    icon: ShieldCheck,
+    value: '100%',
+    en: 'Verified Providers',
+    ar: 'مقدمو خدمة موثقون',
+  },
+  {
+    icon: Zap,
+    valueEn: 'Instant',
+    valueAr: 'فوري',
+    en: 'Book Appointment',
+    ar: 'حجز المواعيد',
+  },
+  {
+    icon: Headset,
+    value: '24/7',
+    en: 'Support',
+    ar: 'دعم متواصل',
+  },
+];
+
 export function LandingPage() {
-  const { t, l, dir, fmtNumber } = useI18n();
+  const { lang, dir } = useI18n();
+  const isAr = lang === 'ar';
   const nav = useNavigate();
-  const [q, setQ] = useState('');
-  const [scope, setScope] = useState('doctors');
-  const [scopeRef, scopeRect] = useIndicator([scope]);
-  const Arrow = dir === 'rtl' ? ArrowUpLeft : ArrowUpRight;
-  const Next = dir === 'rtl' ? ArrowLeft : ArrowRight;
-  const [titleA, ...titleB] = t('landing.title').split(/(?<=[،,])\s*/);
-  const { data: nearby, isLoading } = useQuery({
-    queryKey: qk.facilities({ landing: true }),
-    queryFn: () => discoveryService.facilities({ origin: TANTA_CENTER, openNow: true, radiusKm: 5 }),
-  });
-  const { data: specs } = useQuery({ queryKey: qk.specialties, queryFn: discoveryService.specialties });
-  const { data: allFacilities } = useQuery({
-    queryKey: qk.facilities({ all: true }),
-    queryFn: () => discoveryService.facilities({}),
-  });
-  const { data: allDoctors } = useQuery({ queryKey: qk.doctors({ all: true }), queryFn: () => discoveryService.doctors({}) });
-  const openCount = (allFacilities ?? []).filter((f) => f.isOpenNow).length;
-  const featuredDoctor = (allDoctors ?? []).find((d) => d.availableToday && d.status === 'Available');
-  const stats = [
-    { n: allDoctors?.length, k: 'landing.stats.doctors' },
-    { n: allFacilities?.length, k: 'landing.stats.facilities' },
-    { n: allFacilities?.filter((f) => f.type === 'Pharmacy').length, k: 'landing.stats.pharmacies' },
-    { n: specs?.length, k: 'landing.stats.specialties' },
-  ];
-  const submit = (e) => {
+
+  const [query, setQuery] = useState('');
+  const [location, setLocation] = useState('your-location');
+  const [selectedFilter, setSelectedFilter] = useState('doctors');
+  const [radius, setRadius] = useState('5');
+
+  const NextArrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
+
+  const handleSearch = (e) => {
     e.preventDefault();
-    const term = encodeURIComponent(q.trim());
-    nav(scope === 'doctors' ? `/doctors?q=${term}` : scope === 'medicines' ? `/medicines?q=${term}` : `/hospitals?q=${term}`);
+    const term = encodeURIComponent(query.trim());
+    nav(term ? `/doctors?q=${term}` : '/doctors');
   };
-  const scopes = [
-    { id: 'doctors', k: 'nav.doctors' },
-    { id: 'medicines', k: 'nav.medicines' },
-    { id: 'facilities', k: 'nav.hospitals' },
-  ];
+
+  const handleApplyFilter = () => {
+    const target = FILTER_OPTIONS.find((f) => f.id === selectedFilter)?.to ?? '/doctors';
+    nav(`${target}?radius=${radius}`);
+  };
+
   return (
-    <>
-      {/* Hero */}
-      <section className="relative -mt-[72px] overflow-hidden pt-[72px]">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(50rem_26rem_at_90%_-10%,#90E0EF,transparent),radial-gradient(36rem_22rem_at_0%_100%,#CAF0F8,transparent)] opacity-70"
+    <section className="relative -mt-[72px] min-h-[calc(100vh-12px)] overflow-hidden bg-[#EAF4FF] pt-[72px]">
+      {/* Hero Background Image (Medical Team + Modern Lobby) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <img
+          src={heroTeamImg}
+          alt=""
+          className="h-full w-full object-cover object-[72%_20%] opacity-95 lg:object-[78%_15%]"
         />
-        <div className="container-page relative grid items-center gap-10 py-14 lg:grid-cols-[1.1fr_1fr] lg:py-20">
-          <div>
-            <span className="inline-flex animate-fade-up items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
-              <MapPinned className="h-3.5 w-3.5" />
-              {t('landing.eyebrow')}
-            </span>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] text-brand-900 sm:text-5xl lg:text-[3.4rem]">
-              <span className="line-mask">
-                <span className="line-rise [animation-delay:120ms]">{titleA}</span>
+        {/* Soft glassmorphic gradient overlay so left text is crisp and right team shines */}
+        <div
+          className={cn(
+            'absolute inset-0',
+            dir === 'rtl'
+              ? 'bg-gradient-to-l from-[#F2F8FF]/95 via-[#EAF4FF]/85 to-[#EAF4FF]/15'
+              : 'bg-gradient-to-r from-[#F2F8FF]/95 via-[#EAF4FF]/85 to-[#EAF4FF]/15',
+          )}
+        />
+        <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#0284C7]/25 via-[#38BDF8]/10 to-transparent" />
+      </div>
+
+      {/* Main Hero Container */}
+      <div className="container-page relative z-10 flex flex-col justify-between pb-8 pt-6 lg:min-h-[calc(100vh-72px)] lg:pt-10">
+        <div className="grid items-center gap-8 lg:grid-cols-[1.05fr_1.15fr] lg:gap-6">
+          {/* Left Column: Badge, Headline, Search, Quick Actions */}
+          <div className="max-w-xl">
+            {/* Companion Badge */}
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/80 px-4 py-1.5 text-xs font-semibold text-[#0F2942] shadow-sm backdrop-blur-md">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-[#0284C7] text-white">
+                <ShieldCheck className="h-3.5 w-3.5" />
               </span>
-              {titleB.length > 0 && (
-                <span className="line-mask">
-                  <span className="line-rise font-light text-brand-600 [animation-delay:240ms]">{titleB.join(' ')}</span>
-                </span>
+              <span>{isAr ? 'رفيقك الذكي للرعاية الصحية' : 'Your Smart Healthcare Companion'}</span>
+            </div>
+
+            {/* Headline */}
+            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight text-[#0F2942] sm:text-5xl lg:text-[3.5rem]">
+              {isAr ? (
+                <>
+                  اعثر على الرعاية المناسبة،{' '}
+                  <span className="relative inline-block text-[#0284C7]">
+                    بالقرب منك.
+                    <span className="absolute -bottom-1.5 start-0 h-1.5 w-full rounded-full bg-gradient-to-r from-[#38BDF8] to-[#0284C7]/40" />
+                  </span>
+                </>
+              ) : (
+                <>
+                  Find the right care,
+                  <br />
+                  <span className="relative inline-block text-[#0284C7]">
+                    close to you.
+                    <span className="absolute -bottom-1.5 start-0 h-1.5 w-full rounded-full bg-gradient-to-r from-[#38BDF8] to-[#0284C7]/40" />
+                  </span>
+                </>
               )}
             </h1>
-            <p className="mt-5 max-w-xl animate-fade-up text-lg text-ink-soft [animation-delay:380ms]">{t('landing.subtitle')}</p>
 
-            <form onSubmit={submit} className="glass-strong mt-8 animate-fade-up rounded-[28px] p-2 transition-shadow duration-500 focus-within:shadow-glow [animation-delay:480ms]">
-              <div ref={scopeRef} className="relative flex gap-1 px-1 pb-2" role="tablist" aria-label={t('landing.searchIn')}>
-                <Indicator rect={scopeRect} className="bg-brand-800 shadow-glow" />
-                {scopes.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={scope === s.id}
-                    onClick={() => setScope(s.id)}
-                    className={cn(
-                      'relative z-10 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-300',
-                      scope === s.id ? 'text-white' : 'text-ink-muted hover:bg-white/70',
-                    )}
-                  >
-                    {t(s.k)}
-                  </button>
-                ))}
+            {/* Subtitle */}
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-[#334155] sm:text-[17px]">
+              {isAr
+                ? 'أطباء ومستشفيات وعيادات ومعامل وصيدليات على منصة واحدة متكاملة — مدعومة بالموقع الجغرافي، مصممة لصحتك.'
+                : 'Doctors, hospitals, clinics, labs and pharmacies on one integrated platform — powered by location, built for your health.'}
+            </p>
+
+            {/* Search Bar */}
+            <form
+              onSubmit={handleSearch}
+              className="mt-7 flex flex-col gap-2 rounded-2xl border border-white/90 bg-white/85 p-2 shadow-[0_12px_36px_rgba(2,132,199,0.12)] backdrop-blur-xl sm:flex-row sm:items-center sm:rounded-full"
+            >
+              <div className="relative flex flex-1 items-center">
+                <Search className="pointer-events-none absolute start-4 h-4 w-4 text-[#64748B]" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={
+                    isAr
+                      ? 'ابحث عن طبيب، مستشفى، أو خدمة...'
+                      : 'Search for a doctor, hospital, or service...'
+                  }
+                  className="h-11 w-full bg-transparent pe-3 ps-10 text-sm text-[#0F2942] outline-none placeholder:text-[#64748B]"
+                />
               </div>
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute start-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" />
-                  <input
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    placeholder={t('landing.searchPlaceholder')}
-                    className="h-12 w-full rounded-full bg-white/60 pe-4 ps-12 text-[15px] shadow-inset outline-none placeholder:text-ink-muted focus:ring-4 focus:ring-brand-200/50"
-                    aria-label={t('common.search')}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  aria-label={t('common.search')}
-                  className="btn-shine group grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-glow transition duration-300 ease-spring hover:scale-105 active:scale-95"
+
+              <div className="hidden h-6 w-px bg-slate-200 sm:block" />
+
+              <div className="relative flex items-center px-2 sm:px-3">
+                <MapPin className="h-4 w-4 shrink-0 text-[#0284C7]" />
+                <select
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  aria-label={isAr ? 'موقعك' : 'Your Location'}
+                  className="h-10 cursor-pointer bg-transparent pe-2 ps-1.5 text-sm font-medium text-[#0F2942] outline-none"
                 >
-                  <Search className="h-5 w-5 transition-transform duration-300 ease-spring group-hover:rotate-12" />
-                </button>
+                  <option value="your-location">{isAr ? 'موقعك الحالي' : 'Your Location'}</option>
+                  <option value="tanta">{isAr ? 'طنطا، الغربية' : 'Tanta, Gharbia'}</option>
+                  <option value="cairo">{isAr ? 'القاهرة' : 'Cairo'}</option>
+                  <option value="alex">{isAr ? 'الإسكندرية' : 'Alexandria'}</option>
+                </select>
               </div>
+
+              <button
+                type="submit"
+                aria-label={isAr ? 'بحث' : 'Search'}
+                className="grid h-11 w-full shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#0EA5E9] to-[#0369A1] text-white shadow-[0_6px_20px_rgba(2,132,199,0.4)] transition hover:scale-[1.03] active:scale-95 sm:w-11 sm:rounded-full"
+              >
+                <NextArrow className="h-5 w-5" />
+              </button>
             </form>
 
-            <div className="mt-4 flex animate-fade-up flex-wrap items-center gap-2 text-sm [animation-delay:600ms]">
-              <span className="text-ink-muted">{t('landing.quick')}:</span>
-              {specs?.slice(0, 5).map((s) => (
+            {/* 5 Quick Action Cards */}
+            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+              {QUICK_ACTIONS.map((item) => (
                 <Link
-                  key={s.id}
-                  to={`/doctors?specialty=${s.id}`}
-                  className="glass rounded-full px-3 py-1 text-ink-soft transition duration-300 ease-spring hover:-translate-y-0.5 hover:bg-white/85 hover:text-brand-700"
+                  key={item.id}
+                  to={item.to}
+                  className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/85 bg-white/75 px-2 py-3.5 text-center shadow-[0_6px_20px_rgba(15,41,66,0.06)] backdrop-blur-md transition duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_12px_28px_rgba(2,132,199,0.16)]"
                 >
-                  {l(s.name)}
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#E0F2FE] text-[#0284C7] transition group-hover:bg-[#0284C7] group-hover:text-white">
+                    <item.icon className="h-4 w-4" />
+                  </span>
+                  <span className="text-[11px] font-semibold leading-tight text-[#0F2942]">
+                    {isAr ? item.ar : item.en}
+                  </span>
                 </Link>
               ))}
             </div>
           </div>
 
-          <div className="hero-map-in relative hidden h-[440px] lg:block">
-            <Card className="absolute inset-0 z-10 overflow-hidden !rounded-[28px] p-1.5">
-              <MapView
-                className="h-full w-full"
-                points={(allFacilities ?? [])
-                  .filter((f) => !f.parentFacilityId)
-                  .map((f) => ({ id: f.id, position: f.location, type: f.type, label: l(f.name) }))}
-                origin={TANTA_CENTER}
-              />
-            </Card>
-            <span className="chip-in absolute end-5 top-5 z-[30] inline-flex [animation-delay:900ms,1.6s] items-center gap-2 rounded-full bg-white/85 px-3.5 py-2 text-xs font-semibold text-brand-800 shadow-pop backdrop-blur-md">
-              <span className="live-dot h-2 w-2 rounded-full bg-success" />
-              <span className="num">
-                <CountUp value={openCount} format={fmtNumber} />
-              </span> {t('common.open')}
-            </span>
-            {featuredDoctor && (
-              <Link
-                to={`/doctors/${featuredDoctor.id}`}
-                className="chip-in group absolute -bottom-5 start-6 z-[30] flex items-center gap-3 rounded-2xl border border-white/70 bg-white/85 py-2.5 pe-2.5 ps-3 shadow-pop backdrop-blur-md transition-colors hover:bg-white [animation-delay:1.1s,2.2s]"
+          {/* Right Column: Interactive 3D Map Tablet + Floating Provider Cards + Filter Panel */}
+          <div className="relative mt-6 flex items-center justify-center lg:mt-24">
+            <div className="relative w-full max-w-[620px]">
+              {/* 3D Tilted Glowing Map Tablet */}
+              <div
+                className="relative mx-auto h-[290px] w-full overflow-hidden rounded-[26px] border-2 border-[#7DD3FC]/80 bg-gradient-to-br from-[#E0F2FE] via-[#F0F9FF] to-[#BAE6FD] shadow-[0_24px_60px_rgba(2,132,199,0.32)] sm:h-[320px]"
+                style={{
+                  transform: 'perspective(1100px) rotateX(18deg) rotateY(-4deg)',
+                }}
               >
-                <span className="scale-[0.7] -m-2.5"><DoctorAvatar d={featuredDoctor} morph /></span>
-                <span className="text-sm">
-                  <span className="block font-semibold text-brand-800">{t('common.dr')} {l(featuredDoctor.name)}</span>
-                  <span className="flex items-center gap-1.5 text-xs font-medium text-success">
-                    <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                    {t('discovery.availableToday')}
-                  </span>
-                </span>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-800 text-white transition-transform duration-300 ease-spring group-hover:translate-x-1 rtl:group-hover:-translate-x-1"><Arrow className="h-4 w-4" /></span>
-              </Link>
-            )}
-          </div>
-        </div>
-        <div className="stagger container-page relative grid grid-cols-2 gap-px overflow-hidden border-t border-line sm:grid-cols-4">
-          {stats.map((s) => (
-            <div key={s.k} className="py-5 text-center">
-              <p className="num text-4xl font-light text-brand-800">{s.n === undefined ? '—' : <CountUp value={s.n} format={fmtNumber} />}</p>
-              <p className="text-sm text-ink-muted">{t(s.k)}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+                {/* Stylized Map Grid & Roads */}
+                <svg
+                  className="absolute inset-0 h-full w-full opacity-55"
+                  viewBox="0 0 600 320"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <rect width="600" height="320" fill="#E6F4FE" />
+                  <path d="M0 90 Q180 60 320 120 T600 80" stroke="#93C5FD" strokeWidth="14" />
+                  <path d="M80 0 Q140 160 110 320" stroke="#FFFFFF" strokeWidth="10" />
+                  <path d="M260 0 Q300 150 280 320" stroke="#FFFFFF" strokeWidth="12" />
+                  <path d="M440 0 Q410 170 470 320" stroke="#FFFFFF" strokeWidth="9" />
+                  <path d="M0 210 Q240 240 600 180" stroke="#FFFFFF" strokeWidth="10" />
+                  <circle cx="300" cy="160" r="68" stroke="#38BDF8" strokeWidth="2" strokeDasharray="6 6" />
+                  <circle cx="300" cy="160" r="38" fill="#38BDF8" fillOpacity="0.18" />
+                </svg>
 
-      {/* Services (reference: "We offer a wide range of unique services") */}
-      <section className="reveal bg-[#F2F7FD] py-16">
-        <div className="container-page">
-          <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr] lg:items-end">
-            <div>
-              <p className="flex items-center gap-3 text-xs font-semibold text-brand-600 ltr:uppercase ltr:tracking-[0.18em]">
-                <span className="h-px w-8 bg-brand-600" />
-                {t('home2.svcEyebrow')}
-              </p>
-              <h2 className="mt-3 max-w-xl text-3xl font-extrabold leading-tight text-brand-900 sm:text-[2.6rem]">{t('home2.svcTitle')}</h2>
-            </div>
-            <p className="max-w-sm text-ink-soft lg:justify-self-end">{t('home2.svcSub')}</p>
-          </div>
-          <div className="stagger mt-10 grid gap-6 md:grid-cols-3">
-            {HOME_SERVICES.map((s) => (
-              <Link key={s.k} to={s.to} className="lift group flex flex-col rounded-[22px] bg-white p-5 shadow-card ring-1 ring-white">
-                <span className="grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-brand-600">
-                  <s.icon className="h-7 w-7" strokeWidth={1.8} />
+                {/* Central Pulsing ECG Pin */}
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                  <div className="relative grid h-14 w-14 place-items-center rounded-full bg-[#0284C7] text-white shadow-[0_0_28px_rgba(2,132,199,0.75)] ring-4 ring-white/80">
+                    <Navigation className="h-6 w-6" />
+                  </div>
+                </div>
+
+                {/* Decorative Map Pins */}
+                <span className="absolute left-[18%] top-[56%] grid h-8 w-8 place-items-center rounded-full bg-emerald-500 text-white shadow-md ring-2 ring-white">
+                  <Cross className="h-4 w-4" />
                 </span>
-                <h3 className="mt-4 text-lg font-bold text-brand-900">{t(`home2.${s.k}`)}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-muted">{t(`home2.${s.k}b`)}</p>
-                <div className="relative mt-5 overflow-hidden rounded-2xl">
-                  <img src={s.img} alt="" loading="lazy" className="aspect-[17/10] w-full object-cover transition-transform duration-700 ease-soft group-hover:scale-105" />
-                  <span className="absolute bottom-3 end-3 grid h-10 w-10 place-items-center rounded-full bg-brand-600 text-white shadow-glow ring-4 ring-white/70 transition-transform duration-300 ease-spring group-hover:scale-110">
-                    <Next className="h-5 w-5" />
+                <span className="absolute left-[68%] top-[28%] grid h-8 w-8 place-items-center rounded-full bg-[#0284C7] text-white shadow-md ring-2 ring-white">
+                  <Stethoscope className="h-4 w-4" />
+                </span>
+                <span className="absolute left-[40%] top-[74%] grid h-8 w-8 place-items-center rounded-full bg-violet-600 text-white shadow-md ring-2 ring-white">
+                  <FlaskConical className="h-4 w-4" />
+                </span>
+              </div>
+
+              {/* Floating Card 1: Nasr Hospital */}
+              <Link
+                to="/hospitals"
+                className="absolute -top-6 start-2 z-20 flex w-[210px] items-center gap-2.5 rounded-2xl border border-white/90 bg-white/90 p-2.5 shadow-[0_12px_30px_rgba(15,41,66,0.14)] backdrop-blur-md transition hover:-translate-y-1 sm:start-6"
+              >
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-sky-100 text-[#0284C7]">
+                  <Hospital className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-[#0F2942]">
+                    {isAr ? 'مستشفى النصر' : 'Nasr Hospital'}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-600">
+                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                    <span className="font-semibold text-[#0F2942]">4.8</span> (3.5k) · 1.2 km
+                  </p>
+                  <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#0284C7]">
+                    {isAr ? 'عرض التفاصيل' : 'View Details'} <NextArrow className="h-2.5 w-2.5" />
                   </span>
                 </div>
               </Link>
-            ))}
-          </div>
-          <div className="mt-10 text-center">
-            <Link
-              to="/services"
-              className="btn btn-primary group"
-            >
-              {t('home2.seeMore')}
-              <Next className="h-4 w-4 transition-transform duration-300 ease-spring group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
-            </Link>
+
+              {/* Floating Card 2: Dr. Ahmed Hassan */}
+              <Link
+                to="/doctors"
+                className="absolute end-2 top-2 z-20 hidden w-[215px] items-center gap-2.5 rounded-2xl border border-white/90 bg-white/90 p-2.5 shadow-[0_12px_30px_rgba(15,41,66,0.14)] backdrop-blur-md transition hover:-translate-y-1 sm:flex lg:end-20"
+              >
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-100 text-[#0369A1]">
+                  <Stethoscope className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-[#0F2942]">
+                    {isAr ? 'د. أحمد حسن' : 'Dr. Ahmed Hassan'}
+                  </p>
+                  <p className="truncate text-[10px] text-slate-500">
+                    {isAr ? 'استشاري قلب' : 'Cardiologist'}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-600">
+                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                    <span className="font-semibold text-[#0F2942]">4.9</span> · 800 m
+                  </p>
+                </div>
+              </Link>
+
+              {/* Floating Card 3: Life Pharmacy */}
+              <Link
+                to="/pharmacies"
+                className="absolute -bottom-3 start-8 z-20 flex w-[205px] items-center gap-2.5 rounded-2xl border border-white/90 bg-white/90 p-2.5 shadow-[0_12px_30px_rgba(15,41,66,0.14)] backdrop-blur-md transition hover:-translate-y-1 sm:start-16"
+              >
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600">
+                  <Cross className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-[#0F2942]">
+                    {isAr ? 'صيدلية لايف' : 'Life Pharmacy'}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-600">
+                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                    <span className="font-semibold text-[#0F2942]">4.7</span> (856) · 600 m
+                  </p>
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
+                    {isAr ? 'عرض التفاصيل' : 'View Details'} <NextArrow className="h-2.5 w-2.5" />
+                  </span>
+                </div>
+              </Link>
+
+              {/* Floating Filter Results Panel */}
+              <div className="absolute -bottom-4 end-0 z-30 hidden w-[176px] rounded-2xl border border-white/90 bg-white/85 p-3 shadow-[0_14px_34px_rgba(2,132,199,0.2)] backdrop-blur-xl md:block">
+                <p className="mb-2 text-xs font-bold text-[#0F2942]">
+                  {isAr ? 'تصفية النتائج' : 'Filter Results'}
+                </p>
+                <div className="space-y-1">
+                  {FILTER_OPTIONS.map((opt) => {
+                    const active = selectedFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedFilter(opt.id)}
+                        className={cn(
+                          'flex w-full items-center justify-between rounded-lg px-2 py-1 text-[11px] font-medium transition',
+                          active ? 'bg-[#E0F2FE] text-[#0284C7]' : 'text-[#334155] hover:bg-slate-100/80',
+                        )}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <opt.icon className="h-3.5 w-3.5" />
+                          {isAr ? opt.ar : opt.en}
+                        </span>
+                        {active && <CheckCircle2 className="h-3.5 w-3.5 text-[#0284C7]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2.5 flex items-center justify-between border-t border-slate-200/70 pt-2 text-[11px]">
+                  <span className="text-slate-500">{isAr ? 'ضمن:' : 'Within:'}</span>
+                  <select
+                    value={radius}
+                    onChange={(e) => setRadius(e.target.value)}
+                    className="bg-transparent font-semibold text-[#0F2942] outline-none"
+                  >
+                    <option value="2">2 km</option>
+                    <option value="5">5 km</option>
+                    <option value="10">10 km</option>
+                    <option value="25">25 km</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyFilter}
+                  className="mt-2.5 w-full rounded-xl bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] py-1.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95"
+                >
+                  {isAr ? 'تطبيق' : 'Apply'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-      </section>
 
-      {/* Why Hakeem (reference: feature pills + heading + doctor) */}
-      <section className="reveal overflow-hidden pt-14">
-        <div className="container-page grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr_1fr]">
-          <div className="stagger grid gap-4">
-            {HOME_FEATURES.map((f) => (
-              <div key={f.k} className={cn('flex items-center gap-4 rounded-[26px] p-4 ring-1', f.tone)}>
-                <span className={cn('grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white shadow-card', f.iconTone)}>
-                  <f.icon className="h-6 w-6" strokeWidth={1.8} />
+        {/* Bottom Floating Stats Bar */}
+        <div className="mx-auto mt-10 w-full max-w-4xl rounded-2xl border border-white/90 bg-white/80 px-6 py-4 shadow-[0_14px_40px_rgba(2,132,199,0.14)] backdrop-blur-xl sm:rounded-full">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:divide-x sm:divide-slate-200/80 rtl:sm:divide-x-reverse">
+            {BOTTOM_STATS.map((stat, idx) => (
+              <div key={idx} className="flex items-center justify-center gap-3 px-2">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#E0F2FE] text-[#0284C7]">
+                  <stat.icon className="h-5 w-5" />
                 </span>
-                <div>
-                  <p className="font-bold text-brand-900">{t(`home2.${f.k}`)}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{t(`home2.${f.k}b`)}</p>
+                <div className="min-w-0">
+                  <p className="text-base font-extrabold leading-tight text-[#0F2942]">
+                    {stat.value ?? (isAr ? stat.valueAr : stat.valueEn)}
+                  </p>
+                  <p className="truncate text-xs font-medium text-slate-600">
+                    {isAr ? stat.ar : stat.en}
+                  </p>
                 </div>
               </div>
             ))}
           </div>
-          <div className="pb-14 lg:pb-0">
-            <h2 className="text-3xl font-extrabold leading-tight text-brand-900 sm:text-4xl">{t('home2.whyTitle')}</h2>
-            <p className="mt-4 text-sm leading-relaxed text-ink-soft">{t('home2.whySub')}</p>
-            <Link
-              to="/about"
-              className="btn btn-primary group mt-7"
-            >
-              {t('home2.learnMore')}
-              <Next className="h-4 w-4 transition-transform duration-300 ease-spring group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
-            </Link>
-          </div>
-          <div className="relative self-end">
-            <img src={doctorCta} alt="" loading="lazy" className="mx-auto block w-full max-w-md drop-shadow-[0_30px_40px_rgba(0,119,182,0.15)]" />
-          </div>
         </div>
-      </section>
-
-      {/* Open nearby */}
-      <section className="reveal container-page py-16">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="text-2xl font-bold text-brand-900">{t('landing.nearbyTitle')}</h2>
-          <ButtonLink to="/hospitals" variant="outline" size="sm">
-            {t('common.viewAll')}
-          </ButtonLink>
-        </div>
-        <div className="stagger mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {isLoading
-            ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-44" />)
-            : nearby?.slice(0, 6).map((f) => (
-                <div key={f.id} className="relative">
-                  <FacilityCard f={f} />
-                </div>
-              ))}
-        </div>
-      </section>
-
-      {/* Providers CTA */}
-      <section className="reveal container-page mt-16">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-700 to-brand-800 px-8 py-12 text-white sm:px-12">
-          <div aria-hidden className="absolute -end-20 -top-20 h-72 w-72 rounded-full border-[36px] border-brand-400/20" />
-          <div className="relative max-w-xl">
-            <h2 className="text-2xl font-bold sm:text-3xl">{t('landing.providerTitle')}</h2>
-            <p className="mt-3 text-white/75">{t('landing.providerSub')}</p>
-            <ButtonLink to="/register/provider" variant="teal" size="lg" className="group mt-6 pe-2">
-              {t('landing.providerCta')}
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-800 text-white transition-transform duration-300 ease-spring group-hover:translate-x-1 rtl:group-hover:-translate-x-1">
-                <Arrow className="h-4 w-4" />
-              </span>
-            </ButtonLink>
-          </div>
-        </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
